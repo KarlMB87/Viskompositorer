@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Resan genom Visskatten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Lora:ital,wght@0,500;0,600;1,500&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --parchment:#F1E6C8;
+    --parchment-dark:#E3D3A6;
+    --page:#FAF3E0;
+    --forest:#33473C;
+    --forest-deep:#20302A;
+    --gold:#D9A441;
+    --gold-bright:#F0C468;
+    --berry:#B5473A;
+    --indigo:#3B4C6B;
+    --indigo-light:#6B84AC;
+    --ink:#2A2118;
+    --ok:#4C7A4C;
+    --bad:#B5473A;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0;padding:0;min-height:100%; background:var(--forest-deep); font-family:'Lora',serif; color:var(--ink); }
+  button{ font-family:inherit; }
+
+  #app{ max-width:900px; margin:0 auto; min-height:100vh; background:var(--page); position:relative; box-shadow:0 0 60px rgba(0,0,0,0.4); overflow:hidden; }
+
+  /* ---------------- header / timeline ---------------- */
+  header{
+    background:var(--forest); color:var(--parchment); padding:18px 22px 14px; position:relative;
+  }
+  header h1{ font-family:'Caveat',cursive; font-size:2rem; margin:0 0 2px; }
+  header p.sub{ margin:0 0 14px; font-family:'Quicksand',sans-serif; font-size:0.82rem; color:var(--parchment-dark); letter-spacing:0.03em; }
+  #timeline{ display:flex; align-items:flex-end; gap:2px; overflow-x:auto; padding-bottom:4px; }
+  .tl-item{ flex:1; min-width:44px; text-align:center; position:relative; }
+  .tl-dot{
+    width:26px;height:26px;border-radius:50%; margin:0 auto 4px;
+    background:rgba(241,230,200,0.15); border:2px solid var(--parchment-dark);
+    display:flex;align-items:center;justify-content:center; font-size:0.85rem;
+    transition:all .3s ease;
+  }
+  .tl-item.done .tl-dot{ background:var(--gold-bright); border-color:var(--gold-bright); }
+  .tl-item.current .tl-dot{ background:var(--berry); border-color:var(--berry); transform:scale(1.15); }
+  .tl-year{ font-family:'Quicksand',sans-serif; font-size:0.6rem; color:var(--parchment-dark); }
+  .tl-line{ position:absolute; top:13px; left:-50%; width:100%; height:2px; background:var(--parchment-dark); z-index:-1; }
+  .tl-item:first-child .tl-line{ display:none; }
+
+  /* ---------------- stage ---------------- */
+  #stage{ position:relative; min-height:640px; }
+  .view{ display:none; padding:26px 26px 34px; }
+  .view.active{ display:block; animation:fadeUp .5s ease; }
+  @keyframes fadeUp{ from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);} }
+
+  /* decorative rough frame */
+  .rough-frame{ border:2.5px solid var(--forest); border-radius:14px; padding:2px; }
+
+  /* ---------------- composer card ---------------- */
+  .composer-grid{ display:grid; grid-template-columns:220px 1fr; gap:26px; }
+  @media(max-width:640px){ .composer-grid{ grid-template-columns:1fr; } }
+
+  .portrait-wrap{ text-align:center; }
+  .medallion{ width:180px;height:180px; margin:0 auto; position:relative; }
+  .medallion svg{ width:100%;height:100%; }
+  .badge{
+    position:absolute; bottom:2px; right:6px; font-size:1.6rem;
+    background:var(--page); border-radius:50%; padding:4px; border:2px solid var(--forest);
+  }
+  .composer-name{ font-family:'Caveat',cursive; font-size:2rem; margin:10px 0 0; color:var(--forest); }
+  .composer-years{ font-family:'Quicksand',sans-serif; font-size:0.85rem; color:#6b5f4a; margin:0; }
+
+  .facts-col h2.eyebrow{
+    font-family:'Quicksand',sans-serif; font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase;
+    color:var(--berry); margin:0 0 6px;
+  }
+  .bio{ font-size:1rem; line-height:1.65; margin:0 0 16px; }
+  .funfact{
+    font-family:'Caveat',cursive; font-size:1.3rem; color:var(--indigo);
+    background:rgba(59,76,107,0.08); border-left:4px solid var(--indigo-light);
+    padding:8px 14px; border-radius:6px; margin:0 0 18px;
+  }
+  .video-box{ border-radius:12px; overflow:hidden; aspect-ratio:16/9; background:#111; margin-bottom:10px; }
+  .video-box iframe{ width:100%; height:100%; border:0; }
+  .video-label{ font-family:'Quicksand',sans-serif; font-size:0.8rem; color:#6b5f4a; margin:0 0 18px; }
+
+  .btn{
+    font-family:'Quicksand',sans-serif; font-weight:700; font-size:0.92rem;
+    border:none; border-radius:999px; padding:12px 24px; cursor:pointer;
+    transition:transform .15s ease; background:var(--forest); color:var(--parchment);
+  }
+  .btn:active{ transform:scale(0.96); }
+  .btn-outline{ background:transparent; color:var(--forest); border:2px solid var(--forest); }
+  .btn-row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+
+  /* ---------------- quiz ---------------- */
+  .quiz-progress{ font-family:'Quicksand',sans-serif; font-size:0.78rem; color:#6b5f4a; margin:0 0 6px; }
+  .quiz-q{ font-family:'Caveat',cursive; font-size:1.9rem; color:var(--forest); margin:0 0 18px; }
+  .quiz-opts{ display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+  .quiz-opt{
+    text-align:left; font-family:'Lora',serif; font-size:1rem;
+    background:var(--parchment); border:2px solid var(--parchment-dark); border-radius:10px;
+    padding:13px 16px; cursor:pointer; transition:all .15s ease;
+  }
+  .quiz-opt:hover{ border-color:var(--gold); }
+  .quiz-opt.correct{ background:rgba(76,122,76,0.18); border-color:var(--ok); }
+  .quiz-opt.wrong{ background:rgba(181,71,58,0.15); border-color:var(--bad); }
+  .quiz-opt[disabled]{ cursor:default; }
+  .quiz-feedback{ font-family:'Quicksand',sans-serif; font-size:0.92rem; margin:0 0 16px; min-height:1.4em; }
+  .quiz-feedback.ok{ color:var(--ok); font-weight:700; }
+  .quiz-feedback.bad{ color:var(--bad); font-weight:700; }
+
+  /* ---------------- transition scene ---------------- */
+  .transition-view{ text-align:center; padding-top:60px; }
+  .transition-road{ position:relative; height:120px; margin:0 auto 20px; max-width:520px; }
+  .transition-road svg{ width:100%; height:100%; }
+  .transition-text{ font-family:'Caveat',cursive; font-size:1.7rem; color:var(--forest); margin:0 0 8px; }
+  .transition-sub{ font-family:'Quicksand',sans-serif; font-size:0.85rem; color:#6b5f4a; margin:0 0 22px; }
+
+  /* ---------------- certificate ---------------- */
+  .cert{ text-align:center; padding-top:20px; }
+  .cert h1{ font-family:'Caveat',cursive; font-size:2.6rem; color:var(--forest); margin:0 0 6px; }
+  .cert .score{ font-family:'Quicksand',sans-serif; font-size:1.4rem; font-weight:700; color:var(--berry); margin:0 0 20px; }
+  .cert-list{ text-align:left; max-width:420px; margin:0 auto 24px; columns:2; font-family:'Quicksand',sans-serif; font-size:0.9rem; }
+  .cert-list li{ margin-bottom:6px; }
+  .btn-gold{ background:var(--gold); color:var(--forest-deep); }
+
+  /* ---------------- start / name screen ---------------- */
+  .start-view{ text-align:center; padding-top:50px; max-width:440px; margin:0 auto; }
+  .start-view .big-icon{ font-size:3.2rem; margin-bottom:6px; }
+  .start-view h1{ font-family:'Caveat',cursive; font-size:2.2rem; color:var(--forest); margin:0 0 10px; }
+  .start-view p{ font-family:'Quicksand',sans-serif; font-size:0.95rem; color:#6b5f4a; margin:0 0 22px; line-height:1.5; }
+  .name-input{
+    width:100%; font-family:'Quicksand',sans-serif; font-size:1.1rem; text-align:center;
+    padding:14px 16px; border-radius:12px; border:2px solid var(--parchment-dark);
+    background:var(--parchment); color:var(--ink); margin-bottom:16px;
+  }
+  .name-input:focus{ outline:none; border-color:var(--gold); }
+  .name-error{ font-family:'Quicksand',sans-serif; font-size:0.82rem; color:var(--bad); min-height:1.2em; margin:-8px 0 12px; }
+
+  /* ---------------- fallback thumbnail (used when running from a local file) ---------------- */
+  .video-fallback{
+    position:relative; width:100%; height:100%; display:block; cursor:pointer;
+    background-size:cover; background-position:center;
+  }
+  .video-fallback .play-badge{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  }
+  .video-fallback .play-badge span{
+    width:60px;height:60px;border-radius:50%; background:rgba(181,71,58,0.9);
+    color:#fff; font-size:1.5rem; display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 14px rgba(0,0,0,0.4);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Resan genom Visskatten</h1>
+    <p class="sub">en vandring genom 300 år av svenska visor</p>
+    <div id="timeline"></div>
+  </header>
+  <div id="stage">
+    <div class="view active" id="view-start"></div>
+    <div class="view" id="view-card"></div>
+    <div class="view" id="view-quiz"></div>
+    <div class="view" id="view-transition"></div>
+    <div class="view" id="view-cert"></div>
+  </div>
+</div>
+
+<script>
+/* ======================================================================
+   COMPOSER DATA
+   Sourced and paraphrased from https://skol.createlife.se/svenska-komp/
+   videoId = the YouTube ID for the example song (the part after watch?v=)
+====================================================================== */
+const COMPOSERS = [
+  {
+    id:"roman", name:"Johan Helmich Roman", years:"1694–1758", accent:"#6B84AC", icon:"🎻",
+    bio:"Roman brukar kallas \u201cden svenska musikens fader\u201d. Han var hovkapellmästare vid det svenska hovet på 1700-talet och lade grunden till ett rikare musikliv i Sverige. Han var den förste svenske kompositören som nådde hög internationell nivå, och skrev musik i nästan alla dåtidens genrer utom opera.",
+    funFact:"Visste du att... Roman var kunglig hovkapellmästare långt innan Sverige hade några riktiga konserthus!",
+    song:{ title:"Drottningholmsmusiken", videoId:"k9rzix8BtJY" },
+    quiz:[
+      { q:"Vad kallas Johan Helmich Roman ofta?", opts:["Den svenska musikens fader","Den svenska visans kung","Sveriges Mozart"], correct:0 },
+      { q:"Vilket jobb hade Roman vid det svenska hovet?", opts:["Kung","Hovkapellmästare","Slottsarkitekt"], correct:1 }
+    ]
+  },
+  {
+    id:"bellman", name:"Carl Michael Bellman", years:"1740–1795", accent:"#B5473A", icon:"🪕",
+    bio:"Bellman levde och verkade i Stockholm och räknas som en av Sveriges nationalskalder. Han är mest känd för Fredmans epistlar och Fredmans sånger, fyllda av fantasifulla figurer som urmakaren Fredman, musikern Movitz och Ulla Winblad.",
+    funFact:"Visste du att... många av Bellmans figurer, som Fredman och Movitz, var påhittade karaktärer han byggde hela visvärldar kring!",
+    song:{ title:"Fjäriln vingad", videoId:"jc69urKmaqQ" },
+    quiz:[
+      { q:"Vilka är Bellmans mest kända verk?", opts:["Fredmans epistlar och Fredmans sånger","Sjung med oss, Mamma!","Fridas bok"], correct:0 },
+      { q:"Vem var musikern i Bellmans sångvärld?", opts:["Fredman","Movitz","Mollberg"], correct:1 },
+      { q:"I vilken svensk stad levde Bellman?", opts:["Göteborg","Malmö","Stockholm"], correct:2 }
+    ]
+  },
+  {
+    id:"tegner", name:"Alice Tegnér", years:"1864–1943", accent:"#6E8F6C", icon:"🎹",
+    bio:"Tegnér var musiklärare och organist, och anses vara den främsta svenska skaparen av barnvisor under 1900-talets första hälft. Hon var bland de första som skrev visor utifrån barnets eget perspektiv, och samlade dem i häftena \u201cSjung med oss, Mamma!\u201d.",
+    funFact:"Visste du att... Alice Tegnérs pappa var sjökapten, och det var han som blev hennes allra första musiklärare!",
+    song:{ title:"Mors lilla Olle", videoId:"vPPLInDU3uo" },
+    quiz:[
+      { q:"Vad heter samlingen där Alice Tegnér samlade sina barnvisor?", opts:["Sjung med oss, Mamma!","Barnens sångbok","Visor för de små"], correct:0 },
+      { q:"Vilka två yrken hade Alice Tegnér förutom att skriva visor?", opts:["Skådespelare och målare","Musiklärare och organist","Sjökapten och lärare"], correct:1 }
+    ]
+  },
+  {
+    id:"taube", name:"Evert Taube", years:"1890–1976", accent:"#D9A441", icon:"⛵",
+    bio:"Taube var författare, kompositör, trubadur och konstnär som spelade luta och levde en period som medborgare i Argentina. Hans berättande visor räknas som en viktig del av \u201cden svenska visskatten\u201d och sjungs fortfarande på midsommar och i allsång.",
+    funFact:"Visste du att... Evert Taube finns avbildad på den svenska 50-kronorssedeln sedan år 2015!",
+    song:{ title:"Sjösala vals", videoId:"97waCi-fkMo" },
+    quiz:[
+      { q:"Vilket instrument spelade Evert Taube?", opts:["Fiol","Luta","Trumpet"], correct:1 },
+      { q:"Var syns en bild av Evert Taube sedan 2015?", opts:["På 50-kronorssedeln","På ett frimärke","På Stockholms stadshus"], correct:0 },
+      { q:"I vilket land utanför Sverige var Taube medborgare?", opts:["Frankrike","Argentina","USA"], correct:1 }
+    ]
+  },
+  {
+    id:"ramel", name:"Povel Ramel", years:"1922–2007", accent:"#3B4C6B", icon:"🎩",
+    bio:"Ramel var en svensk friherre, text- och revyförfattare, kompositör, pianist, sångare och komiker från Stockholm. Han gjorde humor till ett gediget hantverk, fullt av ordvitsar och flugiga idéer.",
+    funFact:"Visste du att... Povel Ramel faktiskt var friherre, alltså en sorts adelstitel, samtidigt som han var en av Sveriges roligaste artister!",
+    song:{ title:"Titta det snöar", videoId:"FGtJlsivtYE" },
+    quiz:[
+      { q:"Vad var Povel Ramel mest känd för i sina visor?", opts:["Sorgliga kärlekssånger","Humor och ordlekar","Politiska budskap"], correct:1 },
+      { q:"Vilken adlig titel bar Povel Ramel?", opts:["Friherre","Greve","Hertig"], correct:0 }
+    ]
+  },
+  {
+    id:"bornemark", name:"Gullan Bornemark", years:"f. 1927", accent:"#B5473A", icon:"🐴",
+    bio:"Bornemark är musikdirektör, musikpedagog, kompositör och textförfattare från Härnösand. I många år drev hon tillsammans med sin man Valter en egen musikskola för barn i Malmö, kallad Musikleken Blåklockan, och skrev flera visor som blivit klassiker.",
+    funFact:"Visste du att... Gullan Bornemark har till och med skrivit en sång som finns med i den svenska psalmboken!",
+    song:{ title:"Min ponny", videoId:"R6Ejsj6TGt0" },
+    quiz:[
+      { q:"Vad hette barnmusikskolan Gullan Bornemark drev i Malmö?", opts:["Musikleken Blåklockan","Sångfågelskolan","Visornas hus"], correct:0 },
+      { q:"Vilket instrument spelar Gullan Bornemark?", opts:["Cello","Piano","Gitarr"], correct:1 }
+    ]
+  },
+  {
+    id:"adolphson", name:"Olle Adolphson", years:"1934–2004", accent:"#6E8F6C", icon:"🐾",
+    bio:"Adolphson från Stockholm skrev visor redan under skolåren och debuterade 1956 med samlingen Aubade. Han blev känd för musiken till Okända djur och Det gåtfulla folket, båda med texter av Beppe Wolgers, och brydde sig starkt om barn och utsatta.",
+    funFact:"Visste du att... Olle Adolphson skrev musiken, men det var Beppe Wolgers som skrev texterna till Okända djur!",
+    song:{ title:"Okända djur", videoId:"tKHB7sS1b_4" },
+    quiz:[
+      { q:"Vem skrev texten till Okända djur och Det gåtfulla folket?", opts:["Beppe Wolgers","Alice Tegnér","Evert Taube"], correct:0 },
+      { q:"Vad hette Olle Adolphsons debutsamling från 1956?", opts:["Fridas bok","Aubade","Sjung med oss"], correct:1 }
+    ]
+  },
+  {
+    id:"riedel", name:"Georg Riedel", years:"1934–2024", accent:"#6B84AC", icon:"🎻",
+    bio:"Riedel föddes i dåvarande Tjeckoslovakien och blev en betydande svensk musiker och kompositör. Han är känd för albumet Jazz på svenska tillsammans med pianisten Jan Johansson, och för musiken till filmerna om Astrid Lindgrens berättelser.",
+    funFact:"Visste du att... Jazz på svenska, som Riedel gjorde med Jan Johansson, är en av de mest sålda jazzskivorna i svensk historia!",
+    song:{ title:"Idas sommarvisa", videoId:"oTCLAy3H0-c" },
+    quiz:[
+      { q:"Vilken författares berättelser satte Georg Riedel musik till på film?", opts:["Astrid Lindgren","Selma Lagerlöf","Elsa Beskow"], correct:0 },
+      { q:"Vad heter det klassiska jazzalbumet han gjorde med Jan Johansson?", opts:["Svensk visafton","Jazz på svenska","Melodier i månsken"], correct:1 },
+      { q:"I vilket land föddes Georg Riedel?", opts:["Sverige","Danmark","Dåvarande Tjeckoslovakien"], correct:2 }
+    ]
+  },
+  {
+    id:"vreeswijk", name:"Cornelis Vreeswijk", years:"1937–1987", accent:"#3B4C6B", icon:"✉️",
+    bio:"Vreeswijk var en nederländsk-svensk trubadur, kompositör, poet och skådespelare som blev en folkkär vissångare i Sverige. Han föddes och växte upp i Nederländerna tills han var tolv år, då familjen flyttade till Sverige, och slog igenom som artist på 1960-talet. Förutom sina egna visor tolkade han även andra svenska kompositörer, bland andra Carl Michael Bellman, Povel Ramel och Evert Taube.",
+    funFact:"Visste du att... trots sin stora popularitet i Sverige blev Cornelis Vreeswijk aldrig svensk medborgare!",
+    song:{ title:"Brevet från kolonien", videoId:"6OQAqIbIRGA" },
+    quiz:[
+      { q:"I vilket land föddes Cornelis Vreeswijk?", opts:["Sverige","Nederländerna","Belgien"], correct:1 },
+      { q:"Vilka andra svenska visdiktares sånger tolkade Vreeswijk också?", opts:["Bara sina egna, aldrig andras","Bellman, Ramel och Taube, bland andra","Bara utländska rockband"], correct:1 },
+      { q:"Blev Cornelis Vreeswijk någonsin svensk medborgare?", opts:["Ja, direkt när han flyttade dit","Nej, aldrig","Ja, efter tjugo år"], correct:1 }
+    ]
+  },
+  {
+    id:"gardestad", name:"Ted Gärdestad", years:"1956–1997", accent:"#D9A441", icon:"🎸",
+    bio:"Gärdestad från Sollentuna var sångare, kompositör och musiker som spelade både gitarr och piano. Han komponerade all sin musik själv, medan texterna till låtarna skrevs av hans bror Kenneth.",
+    funFact:"Visste du att... Ted skrev melodierna, men det var alltid hans bror Kenneth som skrev orden till låtarna!",
+    song:{ title:"Sol, vind och vatten", videoId:"nqjJWzqvVPs" },
+    quiz:[
+      { q:"Vem skrev texterna till Ted Gärdestads låtar?", opts:["Hans bror Kenneth","Hans mamma","Han skrev dem själv"], correct:0 },
+      { q:"Vilka två instrument spelade Ted Gärdestad?", opts:["Trummor och bas","Gitarr och piano","Fiol och flöjt"], correct:1 }
+    ]
+  }
+];
+
+/* ---------------- state ---------------- */
+let idx = 0;            // current composer index
+let mode = "start";      // start | card | quiz | transition | cert
+let quizStep = 0;
+let score = 0;
+let totalQuestions = COMPOSERS.reduce((s,c)=>s+c.quiz.length,0);
+let participantName = "";
+let answers = [];        // {composer, question, chosen, correctAnswer, isCorrect}
+let startTime = null;
+
+/* ---------------- shared audio ---------------- */
+let audioCtx = null;
+function ensureCtx(){
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freqs, good){
+  try{
+    const ctx = ensureCtx();
+    freqs.forEach((freq,i)=>{
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = good ? 'sine' : 'triangle'; o.frequency.value = freq;
+      o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + i*0.09;
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(good?0.16:0.12, t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+(good?0.5:0.35));
+      o.start(t); o.stop(t+0.55);
+    });
+  }catch(e){}
+}
+const chimeGood = ()=> tone([523.25,659.25,783.99], true);
+const chimeBad = ()=> tone([220.00,196.00], false);
+
+/* ---------------- medallion portraits (generic silhouette + accent) ---------------- */
+function medallionSVG(color){
+  return `<svg viewBox="0 0 180 180">
+    <defs>
+      <filter id="mwob"><feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter>
+    </defs>
+    <circle cx="90" cy="90" r="82" fill="${color}22" filter="url(#mwob)"/>
+    <circle cx="90" cy="90" r="82" fill="none" stroke="${color}" stroke-width="4" filter="url(#mwob)"/>
+    <circle cx="90" cy="72" r="30" fill="${color}"/>
+    <path d="M40,168 Q90,110 140,168 Z" fill="${color}"/>
+  </svg>`;
+}
+
+/* ---------------- timeline ---------------- */
+function renderTimeline(){
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = COMPOSERS.map((c,i)=>{
+    let cls = 'tl-item';
+    if(i < idx) cls += ' done';
+    else if(i === idx) cls += ' current';
+    return `<div class="${cls}"><div class="tl-line"></div><div class="tl-dot">${i<idx?'✓':c.icon}</div><div class="tl-year">${c.years.split('–')[0].replace('f. ','')}</div></div>`;
+  }).join('');
+}
+
+/* ---------------- view switching ---------------- */
+function showView(name){
+  ['start','card','quiz','transition','cert'].forEach(v=>{
+    document.getElementById('view-'+v).classList.toggle('active', v===name);
+  });
+}
+
+/* ---------------- start / name screen ---------------- */
+function renderStart(){
+  document.getElementById('view-start').innerHTML = `
+    <div class="start-view">
+      <div class="big-icon">📜</div>
+      <h1>Innan resan börjar...</h1>
+      <p>Skriv ditt namn så sparas dina svar. När du är klar kan du ladda ner ett bevis på att du klarat hela resan genom visskatten!</p>
+      <input type="text" id="nameInput" class="name-input" placeholder="Skriv ditt namn här" maxlength="40" autocomplete="off">
+      <p class="name-error" id="nameError"></p>
+      <div class="btn-row" style="justify-content:center;">
+        <button class="btn" onclick="submitName()">Starta resan →</button>
+      </div>
+    </div>
+  `;
+  showView('start');
+  const input = document.getElementById('nameInput');
+  input.addEventListener('keydown', e=>{ if(e.key === 'Enter') submitName(); });
+  setTimeout(()=> input.focus(), 200);
+}
+function submitName(){
+  const val = document.getElementById('nameInput').value.trim();
+  if(!val){
+    document.getElementById('nameError').textContent = "Skriv ditt namn för att fortsätta.";
+    return;
+  }
+  participantName = val;
+  startTime = new Date();
+  idx = 0; quizStep = 0; score = 0; answers = []; mode = "card";
+  renderCard();
+}
+
+/* ---------------- composer card ---------------- */
+function videoBlock(song){
+  // When this page is opened directly from disk (file://) there is no
+  // real web origin, so YouTube's embedded player reliably fails with
+  // "Error 153". In that case show a clickable thumbnail instead of a
+  // broken iframe. When the page is served over http/https, embed normally.
+  const isFile = location.protocol === 'file:';
+  if(isFile){
+    return `<a class="video-fallback" href="https://www.yout-ube.com/watch?v=${song.videoId}" target="_blank" rel="noopener"
+              style="background-image:url('https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg');">
+              <div class="play-badge"><span>▶</span></div>
+            </a>`;
+  }
+  return `<iframe src="https://www.yout-ube.com/embed/${song.videoId}" title="${song.title}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+}
+
+function renderCard(){
+  const c = COMPOSERS[idx];
+  document.getElementById('view-card').innerHTML = `
+    <div class="composer-grid">
+      <div class="portrait-wrap">
+        <div class="medallion">${medallionSVG(c.accent)}<div class="badge">${c.icon}</div></div>
+        <p class="composer-name">${c.name}</p>
+        <p class="composer-years">${c.years}</p>
+      </div>
+      <div class="facts-col">
+        <h2 class="eyebrow">Om kompositören</h2>
+        <p class="bio">${c.bio}</p>
+        <p class="funfact">${c.funFact}</p>
+        <h2 class="eyebrow">Lyssna</h2>
+        <div class="video-box">${videoBlock(c.song)}</div>
+        <p class="video-label">${c.song.title} · <a href="https://www.youtube.com/watch?v=${c.song.videoId}" target="_blank" rel="noopener" style="color:var(--indigo);">Öppna på YouTube ↗</a></p>
+        <div class="btn-row">
+          <button class="btn" onclick="startQuiz()">Till frågorna →</button>
+        </div>
+      </div>
+    </div>
+  `;
+  showView('card');
+  renderTimeline();
+}
+
+/* ---------------- quiz ---------------- */
+function startQuiz(){
+  quizStep = 0;
+  mode = "quiz";
+  renderQuiz();
+}
+function renderQuiz(){
+  const c = COMPOSERS[idx];
+  const q = c.quiz[quizStep];
+  document.getElementById('view-quiz').innerHTML = `
+    <p class="quiz-progress">${c.name} · fråga ${quizStep+1} av ${c.quiz.length}</p>
+    <p class="quiz-q">${q.q}</p>
+    <div class="quiz-opts" id="quizOpts">
+      ${q.opts.map((o,i)=>`<button class="quiz-opt" data-i="${i}" onclick="answerQuiz(${i})">${o}</button>`).join('')}
+    </div>
+    <p class="quiz-feedback" id="quizFeedback"></p>
+    <div class="btn-row" id="quizNextRow" style="display:none;">
+      <button class="btn" onclick="nextQuizStep()">Fortsätt →</button>
+    </div>
+  `;
+  showView('quiz');
+}
+function answerQuiz(i){
+  const c = COMPOSERS[idx];
+  const q = c.quiz[quizStep];
+  const opts = document.querySelectorAll('#quizOpts .quiz-opt');
+  opts.forEach(b=> b.disabled = true);
+  const fb = document.getElementById('quizFeedback');
+  const isCorrect = (i === q.correct);
+  if(isCorrect){
+    opts[i].classList.add('correct');
+    fb.textContent = "Rätt! Bra jobbat.";
+    fb.className = "quiz-feedback ok";
+    score++;
+    chimeGood();
+  } else {
+    opts[i].classList.add('wrong');
+    opts[q.correct].classList.add('correct');
+    fb.textContent = "Nästan! Rätt svar är markerat i grönt.";
+    fb.className = "quiz-feedback bad";
+    chimeBad();
+  }
+  answers.push({
+    composer: c.name,
+    question: q.q,
+    chosen: q.opts[i],
+    correctAnswer: q.opts[q.correct],
+    isCorrect: isCorrect
+  });
+  document.getElementById('quizNextRow').style.display = 'flex';
+}
+function nextQuizStep(){
+  const c = COMPOSERS[idx];
+  quizStep++;
+  if(quizStep < c.quiz.length){
+    renderQuiz();
+  } else {
+    if(idx < COMPOSERS.length - 1){
+      renderTransition();
+    } else {
+      renderCert();
+    }
+  }
+}
+
+/* ---------------- transition scene ---------------- */
+function renderTransition(){
+  const from = COMPOSERS[idx], to = COMPOSERS[idx+1];
+  document.getElementById('view-transition').innerHTML = `
+    <div class="transition-view">
+      <p class="transition-text">Tiden går vidare...</p>
+      <p class="transition-sub">Från ${from.years} till ${to.name} (${to.years})</p>
+      <div class="transition-road">
+        <svg viewBox="0 0 520 120">
+          <defs><filter id="rwob"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6"/></filter></defs>
+          <line x1="30" y1="80" x2="490" y2="80" stroke="${from.accent}" stroke-width="4" stroke-dasharray="10 10" filter="url(#rwob)"/>
+          <circle cx="30" cy="80" r="16" fill="${from.accent}" filter="url(#rwob)"/>
+          <text x="30" y="50" text-anchor="middle" font-size="22">${from.icon}</text>
+          <circle cx="490" cy="80" r="16" fill="${to.accent}" filter="url(#rwob)"/>
+          <text x="490" y="50" text-anchor="middle" font-size="22">${to.icon}</text>
+          <circle id="walker" cx="30" cy="80" r="9" fill="var(--berry)"/>
+        </svg>
+      </div>
+      <div class="btn-row" style="justify-content:center;">
+        <button class="btn" onclick="advanceComposer()">Gå vidare i tiden →</button>
+      </div>
+    </div>
+  `;
+  showView('transition');
+  const walker = document.getElementById('walker');
+  if(walker){
+    walker.style.transition = 'cx 1.8s ease-in-out';
+    requestAnimationFrame(()=> setTimeout(()=>{ walker.setAttribute('cx','490'); },100));
+  }
+}
+function advanceComposer(){
+  idx++;
+  mode = "card";
+  renderCard();
+}
+
+/* ---------------- certificate ---------------- */
+function renderCert(){
+  document.getElementById('view-cert').innerHTML = `
+    <div class="cert">
+      <div style="font-size:3rem;">🏆</div>
+      <h1>${participantName} har rest genom hela visskatten!</h1>
+      <p class="score">${score} av ${totalQuestions} rätt på frågorna</p>
+      <ul class="cert-list">
+        ${COMPOSERS.map(c=>`<li>${c.icon} ${c.name} (${c.years})</li>`).join('')}
+      </ul>
+      <div class="btn-row" style="justify-content:center;">
+        <button class="btn btn-gold" onclick="exportCertificate()">⬇ Ladda ner deltagarbevis</button>
+        <button class="btn btn-outline" onclick="restart()">Gör resan igen</button>
+      </div>
+    </div>
+  `;
+  showView('cert');
+  renderTimeline();
+}
+
+/* ---------------- proof-of-participation export ----------------
+   Builds a self-contained, nicely formatted HTML file (no server needed)
+   with the participant's name, score, completion date, and every quiz
+   answer they gave. Downloaded straight from the browser via a Blob. */
+function exportCertificate(){
+  const dateStr = new Date().toLocaleDateString('sv-SE', { year:'numeric', month:'long', day:'numeric' });
+  const rows = answers.map(a => `
+    <tr>
+      <td>${a.composer}</td>
+      <td>${a.question}</td>
+      <td>${a.chosen}</td>
+      <td style="text-align:center;">${a.isCorrect ? '✅' : '❌ (rätt: '+a.correctAnswer+')'}</td>
+    </tr>`).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="sv"><head><meta charset="UTF-8"><title>Deltagarbevis – ${participantName}</title>
+<style>
+  body{ font-family:'Georgia',serif; background:#20302A; margin:0; padding:30px; }
+  .cert-page{ max-width:760px; margin:0 auto; background:#FAF3E0; border:6px double #D9A441; border-radius:12px; padding:40px 44px; color:#2A2118; }
+  h1{ font-family:Georgia,serif; font-style:italic; color:#33473C; font-size:2rem; margin:0 0 4px; text-align:center; }
+  .sub{ text-align:center; color:#6b5f4a; margin:0 0 26px; font-size:0.95rem; }
+  .meta{ text-align:center; margin-bottom:26px; }
+  .meta .name{ font-size:1.6rem; font-weight:bold; color:#B5473A; }
+  .meta .score{ font-size:1.1rem; margin-top:4px; }
+  table{ width:100%; border-collapse:collapse; font-size:0.9rem; margin-top:10px; }
+  th,td{ border:1px solid #E3D3A6; padding:8px 10px; text-align:left; vertical-align:top; }
+  th{ background:#33473C; color:#F1E6C8; }
+  tr:nth-child(even){ background:#F1E6C8; }
+  footer{ text-align:center; margin-top:26px; color:#6b5f4a; font-size:0.8rem; }
+</style></head>
+<body>
+  <div class="cert-page">
+    <h1>Deltagarbevis</h1>
+    <p class="sub">Resan genom Visskatten – en vandring genom 300 år av svenska visor</p>
+    <div class="meta">
+      <div class="name">${participantName}</div>
+      <div class="score">Klarade ${score} av ${totalQuestions} frågor rätt · ${dateStr}</div>
+    </div>
+    <table>
+      <thead><tr><th>Kompositör</th><th>Fråga</th><th>Svar</th><th>Resultat</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <footer>Grattis, ${participantName}! Du har mött ${COMPOSERS.length} svenska viskompositörer, från ${COMPOSERS[0].name} (${COMPOSERS[0].years}) till ${COMPOSERS[COMPOSERS.length-1].name} (${COMPOSERS[COMPOSERS.length-1].years}).</footer>
+  </div>
+</body></html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const safeName = participantName.replace(/[^a-zA-Z0-9åäöÅÄÖ]+/g, '-').replace(/^-+|-+$/g,'') || 'deltagare';
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `deltagarbevis-${safeName}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=> URL.revokeObjectURL(url), 2000);
+}
+
+function restart(){
+  idx = 0; quizStep = 0; score = 0; answers = []; participantName = ""; mode = "start";
+  renderStart();
+}
+
+renderStart();
+</script>
+</body>
+</html>
